@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm typecheck && pnpm --filter @quipulo/plugin build && node scripts/link.mjs",
+    "pack:plugin": "node scripts/pack-plugin.mjs",
     "app:apk": "rm -rf apps/app/android/app/build/generated/assets/react/release && cd apps/app/android && ./gradlew assembleRelease",
     "app:selftest": "node scripts/app-selftest.mjs",
     "app:selftest:fast": "node scripts/app-selftest.mjs --skip-build",
@@ -20,7 +21,7 @@
     "typecheck": "tsc --noEmit && tsc -p packages/i18n/tsconfig.json && tsc -p packages/core/tsconfig.json && tsc -p packages/siyuan-client/tsconfig.json && tsc -p packages/ui/tsconfig.json && tsc -p apps/plugin/tsconfig.json && tsc -p apps/app/tsconfig.json",
     "typecheck:core": "tsc -p packages/core/tsconfig.json",
     "check:deps": "node scripts/check-deps.mjs",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm --filter @quipulo/plugin build && node scripts/link.mjs && pnpm check:deps && pnpm check:app",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm pack:plugin && node scripts/link.mjs && pnpm check:deps && pnpm check:app",
     "check:app": "node scripts/check-app.mjs",
     "verify:int": "QUIPULO_TEST_REQUIRE_KERNEL=1 pnpm test:int"
   },

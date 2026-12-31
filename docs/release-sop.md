@@ -1,11 +1,11 @@
 # Release Standard Operating Procedure (SOP)
 
-> **Status: defined, not yet executed.** Quipulo is pre-release and is not listed in the SiYuan community bazaar. This document defines the release process and evidence required once the prerequisites are implemented. Nothing in this document authorizes making the repository public, pushing a release tag, or submitting to the bazaar.
+> **Status: release engineering ready; first release not yet executed.** The repository is public with a clean single-root history, Immutable Releases is enabled, and the packaging script, release workflow, and `0.1.0` changelog section are in place. Quipulo is pre-release and not listed in the SiYuan community bazaar. Nothing in this document authorizes pushing a release tag, publishing a GitHub Release, or submitting to the bazaar without explicit maintainer instruction naming the version.
 
 ## Agent contract
 
-- While any item in §2 is open, stop and report the missing prerequisites. Do not make the repository public, create/push a release tag, publish a GitHub Release, or open/change a bazaar listing.
-- Making the repository public, publishing a Release, and any bazaar submission require explicit maintainer instruction naming the version; automation may only prepare artifacts and run checks.
+- While any item in §2 is open, stop and report the missing prerequisites. Do not create/push a release tag, publish a GitHub Release, or open/change a bazaar listing.
+- Publishing a Release and any bazaar submission require explicit maintainer instruction naming the version; automation may only prepare artifacts and run checks.
 - Before proposing a release, run the §4 gate on the exact commit and use [local-testing.md](local-testing.md) for isolated verification; never point release checks at production.
 - If a required tool, credential, approval, or real-environment check is missing, raise it instead of skipping the step or substituting a weaker check.
 
@@ -19,12 +19,12 @@ The project has never been released. There is no backward-compatibility or data-
 
 All items are blocking; a release is not started while any remains open.
 
-- [ ] **Public repository** — after a privacy and secret audit of the full Git history (old personal information, paths, and credentials). The repository is currently private and the bazaar must fetch public releases.
-- [ ] **Immutable releases** — enable GitHub Immutable Releases for the repository before the first published tag so published tags and assets cannot be modified or deleted.
-- [ ] **Packaging script** — a repository script (planned: `scripts/pack-plugin.mjs` / `pnpm pack:plugin`) that builds a validated root `package.zip` from the plugin build and runtime files.
-- [ ] **Publish workflow** — a tag-triggered workflow (planned: `.github/workflows/release.yml`) that runs the release gate, checks tag/manifest version parity, builds, packages, and creates the GitHub Release without overwriting published tags or assets.
-- [ ] **Changelog** — keep `CHANGELOG.md` at the repository root and add the first public section (`0.1.0`) at release using [release-templates.md](release-templates.md). Do not backfill pre-release history; every release tag needs a matching section.
-- [ ] **Release identity** — finalize the immutable package name (`siyuan-plugin-quipulo`, not currently occupied in the bazaar; it cannot change after listing), confirm `icon.png` (≤64 KiB, 160×160) and `preview.png` (1024×768, ≤512 KiB) meet bazaar limits, and update README release-status wording at publication time.
+- [x] **Public repository** — privacy/secret audit completed and old personal/history refs purged; repository is public at https://github.com/goodmangll/quipulo with a clean single-root commit history.
+- [x] **Immutable releases** — GitHub Immutable Releases is enabled for `goodmangll/quipulo` before the first published tag, so published tags and assets cannot be modified or deleted.
+- [x] **Packaging script** — `scripts/pack-plugin.mjs` / `pnpm pack:plugin` builds the plugin, validates the package contract (`scripts/lib/pluginPackage.mjs`), self-checks the zip, and writes root `package.zip`.
+- [x] **Publish workflow** — `.github/workflows/release.yml` triggers on `v*` tags, calls `verify.yml` (reusable workflow) for the full gate and integration tests, checks tag/manifest/changelog/release-record consistency, packages and writes notes, and creates a normal immutable GitHub Release without overwriting published tags or assets.
+- [x] **Changelog** — `CHANGELOG.md` has the first public section (`[0.1.0] - 2027-01-01`) and release link; update the date to the actual release day before tagging if it changes. Do not backfill pre-release history; every release tag needs a matching section.
+- [x] **Release identity** — package name `siyuan-plugin-quipulo` confirmed unoccupied in bazaar `plugins.txt` (checked 2027-01-01); `icon.png` (160×160, ≤64 KiB) and `preview.png` (1024×768, ≤512 KiB) are validated by the packaging script; README release-status wording is updated before tagging (see §4 item 5).
 
 ## 3 · Versioning and identity
 
@@ -41,11 +41,11 @@ All items are blocking; a release is not started while any remains open.
 
 A release candidate is ready only when all evidence below exists for the exact commit being tagged.
 
-1. **Static gate:** `verify.yml` gates job is green on the release commit (`lint`, `typecheck`, unit tests, plugin build, `check:deps`, `check:app`). Locally this is the same commands plus `scripts/link.mjs` if a workspace is configured.
+1. **Static gate:** `verify.yml` gates job is green on the release commit (`lint`, `typecheck`, unit tests, `pnpm pack:plugin` which builds and validates the package, `check:deps`, `check:app`). Locally this is the same commands plus `scripts/link.mjs` if a workspace is configured.
 2. **Integration evidence:** `verify.yml` integration job (`QUIPULO_TEST_REQUIRE_KERNEL=1 pnpm test:int` against a disposable SiYuan sandbox) is green on the release commit; locally `pnpm verify:int` must pass with an isolated target. When `apps/app` or shared UI behavior changes, run the Android device workflow (`verify/device`) and refresh the bundle so `check:app` is green.
-3. **Artifact:** plugin build + packaging produce `package.zip`; record its SHA-256, inspect the root contents against §5, and confirm `plugin.json` version equals the tag without `v`.
-4. **Real-environment smoke:** in a clean test SiYuan workspace with sync off (never a production workspace), install `package.zip` through **Marketplace → Downloaded → Install local package** — not by copying files or symlinking — then enable, restart, and verify: plugin loads without console errors, the left dock opens the task tab, create/edit/convert a task works, calendar/list views load, and data persists after restart. Record SiYuan version, OS, and result.
-5. **Release content:** `CHANGELOG.md` section, release notes from [release-templates.md](release-templates.md), README status/language parity, and marketplace metadata are updated and committed before tagging.
+3. **Artifact:** `pnpm pack:plugin` produces and self-validates `package.zip` against §5; the archive is stored (uncompressed) with fixed timestamps so identical file contents produce the same SHA-256 across Node versions. Record its SHA-256 and confirm `plugin.json` version equals the tag without `v` (the script also enforces `--expected-version`).
+4. **Real-environment smoke:** in a clean test SiYuan workspace with sync off (never a production workspace), install the **exact** `package.zip` whose SHA-256 is recorded through **Marketplace → Downloaded → Install local package** — not by copying files or symlinking — then enable, restart, and verify: plugin loads without console errors, the left dock opens the task tab, create/edit/convert a task works, calendar/list views load, and data persists after restart. Write the smoke result, SiYuan version, OS, `Package SHA-256`, gate test counts, device-verification status, known limitations, and independent review status into `docs/release-records/vX.Y.Z.md`. `release.yml` refuses to publish without the record and fails if its `Package SHA-256` differs from the tag-built artifact SHA-256.
+5. **Release content:** `CHANGELOG.md` section (dated the actual release day), release notes generated from it plus `docs/release-records/vX.Y.Z.md` using [release-templates.md](release-templates.md), README status/language parity, and marketplace metadata are updated and committed before tagging.
 
 ## 5 · Package contract
 
@@ -77,7 +77,7 @@ Rules:
 ### 6.1 First marketplace listing (one-time, manual)
 
 1. Confirm all §2 prerequisites are closed and the maintainer has explicitly approved this version and public release.
-2. Push the annotated tag `vX.Y.Z` after the release gate passes; create a **normal** (not draft, not prerelease) GitHub Release titled `vX.Y.Z` with the release notes and `package.zip` attached. Use the commands and body shape in [release-templates.md](release-templates.md), including `gh release create --verify-tag`; the release workflow should do this automatically once implemented.
+2. Complete the clean-workspace smoke test and write `docs/release-records/vX.Y.Z.md`; update CHANGELOG date and README status wording; commit those changes. Push the annotated tag `vX.Y.Z`; `.github/workflows/release.yml` runs the reusable verify workflow, builds/validates `package.zip` and checks its SHA-256 against the record, generates release notes from the changelog section + record, and creates a **normal** (not draft, not prerelease) GitHub Release titled `vX.Y.Z` with `package.zip` attached. Verify the workflow run and downloaded asset against [release-templates.md](release-templates.md); never create a second release or replace an existing asset.
 3. Fork [siyuan-note/bazaar](https://github.com/siyuan-note/bazaar), add one line `goodmangll/quipulo` to `plugins.txt` in alphabetical order, and open a PR against `main`. Use title `Add goodmangll/quipulo` and complete the PR template (author/authorization confirmation, no infringing content, license permits redistribution — MIT satisfies this). One package per PR.
 4. Wait for PR Check and manual review; first-time listings are not auto-merged. After merge, verify the listing appears in a clean SiYuan installation within a few minutes (restart SiYuan if needed), then update README status to reflect that the plugin is listed.
 5. Record the listing date, PR link, and first verified marketplace version in the release notes or repository metadata.
@@ -98,5 +98,5 @@ Rules:
 
 - **Release owner:** a maintainer with admin access to `goodmangll/quipulo` and the GitHub account authorized to submit and maintain the bazaar listing. Only the release owner or an explicitly delegated maintainer publishes tags, releases, and bazaar changes.
 - **Human gate:** making the repository public, pushing a release tag, publishing a Release, and opening/changing a bazaar listing each require explicit maintainer go-ahead. Automation may prepare artifacts and run checks, never submit to the bazaar or delist the package.
-- **Release record:** every Release must carry: version and tag, commit SHA, `package.zip` SHA-256, links to the successful gate/device runs, the real-environment smoke evidence (SiYuan version + OS), and any known limitations or follow-up risks. Use the template and preflight checklist in [release-templates.md](release-templates.md).
+- **Release record:** every Release carries version and tag, commit SHA, `package.zip` SHA-256, links to the successful gate/device runs, the real-environment smoke evidence (SiYuan version + OS), and any known limitations or follow-up risks. Manual evidence lives in `docs/release-records/vX.Y.Z.md`; automated fields and the record are rendered into the Release body by `scripts/release-notes.mjs`. Use the template and preflight checklist in [release-templates.md](release-templates.md).
 - **Independent check:** when a second reviewer is available, they verify the release record and artifact contents against this SOP; if not, the release notes must state that independent review was unavailable.

@@ -1,0 +1,119 @@
+name: release
+
+# Publishes the immutable GitHub Release for a vX.Y.Z tag.
+# Tag push is the release trigger; the reusable verify workflow must pass on the same commit first.
+# Never overwrite a published tag or release asset: Immutable Releases is enabled, and this
+# workflow uses `gh release create --verify-tag` without draft/prerelease or update flags.
+
+on:
+    push:
+        tags: ["v*"]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: release-${{ github.ref }}
+    cancel-in-progress: false
+
+jobs:
+    preflight:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+
+            - name: Refuse to replace an existing release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                      echo "Release $GITHUB_REF_NAME already exists; refusing to replace it." >&2
+                      exit 1
+                  fi
+
+            - name: Validate release tag, changelog, and record before the gate
+              run: node scripts/release-notes.mjs --check --tag "$GITHUB_REF_NAME"
+
+    verify:
+        needs: preflight
+        uses: ./.github/workflows/verify.yml
+
+    release:
+        needs: [preflight, verify]
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Refuse to replace an existing release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                      echo "Release $GITHUB_REF_NAME already exists; refusing to replace it." >&2
+                      exit 1
+                  fi
+
+            - name: Build and validate package.zip
+              id: package
+              run: |
+                  VERSION="${GITHUB_REF_NAME#v}"
+                  node scripts/pack-plugin.mjs --expected-version "$VERSION"
+                  unzip -t package.zip >/dev/null
+                  SHA256="$(sha256sum package.zip | awk '{print $1}')"
+                  echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+            - name: Generate release notes
+              env:
+                  PACKAGE_SHA256: ${{ steps.package.outputs.sha256 }}
+              run: |
+                  node scripts/release-notes.mjs \
+                    --tag "$GITHUB_REF_NAME" \
+                    --commit "$GITHUB_SHA" \
+                    --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+                    --package-sha256 "$PACKAGE_SHA256" \
+                    --out release-notes.md
+
+            - name: Publish GitHub Release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  gh release create "$GITHUB_REF_NAME" \
+                    --repo "$GITHUB_REPOSITORY" \
+                    --verify-tag \
+                    --title "$GITHUB_REF_NAME" \
+                    --notes-file release-notes.md \
+                    package.zip
+
+            - name: Verify downloaded release asset
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PACKAGE_SHA256: ${{ steps.package.outputs.sha256 }}
+              run: |
+                  mkdir -p /tmp/release-verify
+                  gh release download "$GITHUB_REF_NAME" \
+                    --repo "$GITHUB_REPOSITORY" \
+                    --pattern package.zip \
+                    --dir /tmp/release-verify
+                  echo "$PACKAGE_SHA256  /tmp/release-verify/package.zip" | sha256sum -c -
+                  gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                    --json tagName,isDraft,isPrerelease,url

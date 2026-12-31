@@ -1,6 +1,7 @@
 node_modules/
 dist/
 package.zip
+release-notes.md
 *.log
 
 # Machine-local (not committed)

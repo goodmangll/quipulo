@@ -12,11 +12,13 @@ on:
         branches: [main]
     pull_request:
     workflow_dispatch:
+    workflow_call:
 
 concurrency:
-    # A new push on the same branch cancels the previous run (saves minutes and avoids two jobs competing for the same cache)
-    group: verify-${{ github.ref }}
-    cancel-in-progress: true
+    # A new push on the same branch cancels the previous run (saves minutes and avoids two jobs competing for the same cache).
+    # Tag runs (including verify called from release.yml) get a unique group and are never cancelled mid-publish.
+    group: "verify-${{ github.ref }}-${{ github.ref_type == 'tag' && github.run_id || 'checks' }}"
+    cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
     gates:
@@ -51,8 +53,10 @@ jobs:
             - name: Unit tests
               run: pnpm test
 
-            - name: Build plugin (verify artifacts)
-              run: pnpm --filter @quipulo/plugin build
+            - name: Build plugin and validate release package
+              run: |
+                  pnpm pack:plugin
+                  unzip -t package.zip >/dev/null
 
             - name: Guards (dependency direction / package policies / kernel bundle / app checks)
               run: |
