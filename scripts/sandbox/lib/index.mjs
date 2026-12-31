@@ -2,6 +2,7 @@ export {
     auditLogPath, DEFAULT_CONFIG, ephemeralCiDir, readStateConfig, RESERVED_PORTS,
     sandboxDirFor, stateConfigPath, stateDirFor, trashDirFor,
 } from "./config.mjs";
+export { containerUserEnv } from "./docker.mjs";
 export { parseWorktreeList, sanitizeName } from "./git.mjs";
 export {
     containerNameFor, formatAge, gcDecision, loadSandboxFromDir, sandboxMetaPath, saveSandbox,

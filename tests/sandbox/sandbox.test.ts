@@ -7,6 +7,7 @@ import {
     bazaarTrust,
     clearManualTarget,
     containerNameFor,
+    containerUserEnv,
     DEFAULT_CONFIG,
     disabledPlugins,
     discoverPluginNames,
@@ -82,6 +83,12 @@ describe("worktree parsing and naming", () => {
 });
 
 describe("shared state layout and config", () => {
+    it("runs sandbox containers as the host uid/gid so workspace files stay accessible", () => {
+        expect(containerUserEnv(1001, 1001)).toEqual(["-e", "PUID=1001", "-e", "PGID=1001"]);
+        expect(containerUserEnv(0, 0)).toEqual(["-e", "PUID=0", "-e", "PGID=0"]);
+        expect(containerUserEnv(null, null)).toEqual([]);
+    });
+
     it("anchors state under the primary worktree and never mixes per-worktree dirs", () => {
         const stateDir = stateDirFor("/repo");
         expect(stateDir).toBe("/repo/.local/sandbox");

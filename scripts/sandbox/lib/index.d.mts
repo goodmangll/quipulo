@@ -92,6 +92,7 @@ export function ephemeralCiDir(stateDir: string): string;
 
 export function readStateConfig(stateDir: string): SandboxConfig;
 
+export function containerUserEnv(uid?: number | null, gid?: number | null): string[];
 export function parseWorktreeList(output: string): WorktreeEntry[];
 export function sanitizeName(name: string): string;
 

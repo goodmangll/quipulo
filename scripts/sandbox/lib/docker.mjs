@@ -104,8 +104,18 @@ export function dockerLogs(container) {
     return `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
 }
 
+export function containerUserEnv(uid = typeof process.getuid === "function" ? process.getuid() : null, gid = typeof process.getgid === "function" ? process.getgid() : null) {
+    if (typeof uid !== "number" || typeof gid !== "number") {
+        return [];
+    }
+    return ["-e", `PUID=${uid}`, "-e", `PGID=${gid}`];
+}
+
 export function startContainer(sandbox, cfg) {
     const ws = sandbox.workspace;
+    // Run the kernel as the host user so workspace files are readable/removable by the caller.
+    // The image defaults PUID/PGID to 1000, which breaks GitHub Actions runners (uid 1001).
+    const userEnv = containerUserEnv();
     const labels = [
         "--label", SANDBOX_LABEL,
         "--label", `quipulo.sandbox.name=${sandbox.name}`,
@@ -122,6 +132,7 @@ export function startContainer(sandbox, cfg) {
         "--cpus", String(cfg.cpus),
         "-p", `127.0.0.1:${sandbox.hostPort}:${CONTAINER_PORT}`,
         "-v", `${ws}:${MOUNT_TARGET}`,
+        ...userEnv,
         ...labels,
         sandbox.image,
         "serve", `--workspace=${MOUNT_TARGET}`,
