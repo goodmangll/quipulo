@@ -38,7 +38,7 @@
 
 ## Quick Start
 
-The plugin is not yet listed in the SiYuan marketplace. To try the current build, install it from source:
+**0.1.0** is the first public release. Install `package.zip` from the [latest GitHub Release](https://github.com/goodmangll/quipulo/releases/latest) through SiYuan's **Settings → Marketplace → Downloaded → Install local package**, enable Quipulo, and restart SiYuan. The SiYuan marketplace listing is pending review; to build from source instead:
 
 1. Install dependencies:
 
@@ -96,7 +96,7 @@ Quipulo is a pnpm monorepo; `packages/*` are consumed directly through path alia
 
 ## Status
 
-Quipulo has not been released yet (`0.1.0`, alpha). The desktop plugin is usable from source builds, but the UI, stored attributes, and plugin behavior may change without backward-compatibility guarantees; see the [attribute schema](docs/attribute-schema.md) for the current contract. The Android app is still under active development and is not ready for general use.
+Quipulo 0.1.0 is the first public release. The desktop plugin is available from the GitHub Release and from the SiYuan marketplace once the listing is approved. Pre-1.0 releases may change the UI, stored attributes, and plugin behavior without backward-compatibility guarantees; see the [attribute schema](docs/attribute-schema.md) for the current contract. The Android app is still under active development and is not ready for general use.
 
 ## Support
 

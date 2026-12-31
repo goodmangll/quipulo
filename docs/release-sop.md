@@ -1,6 +1,6 @@
 # Release Standard Operating Procedure (SOP)
 
-> **Status: release engineering ready; first release not yet executed.** The repository is public with a clean single-root history, Immutable Releases is enabled, and the packaging script, release workflow, and `0.1.0` changelog section are in place. Quipulo is pre-release and not listed in the SiYuan community bazaar. Nothing in this document authorizes pushing a release tag, publishing a GitHub Release, or submitting to the bazaar without explicit maintainer instruction naming the version.
+> **Status: active for the 0.1.0 release.** The repository is public with a clean single-root history, Immutable Releases is enabled, and the packaging script, release workflow, `0.1.0` changelog section, and `docs/release-records/v0.1.0.md` are in place. The SiYuan community bazaar listing is submitted after the GitHub Release and reviewed by bazaar maintainers. Nothing in this document authorizes pushing a release tag, publishing a GitHub Release, or submitting to the bazaar without explicit maintainer instruction naming the version.
 
 ## Agent contract
 
