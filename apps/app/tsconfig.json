@@ -1,0 +1,31 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    /*
+     * ★ `noEmit` must be written explicitly.
+     *
+     * Expo's base **does not** include it, while `paths` below points `@quipulo/*` at
+     * `packages/<pkg>/src` — so `tsc -p apps/app` (the last step of `pnpm typecheck`) would emit
+     * compiled `.js` files into `packages/<pkg>/src`, next to the `.ts` sources.
+     *
+     * That breaks vitest: tests then resolve the emitted `.js` files and fail with
+     * "exports is not defined in ES module scope". Guarded by `tests/no-emitted-js.test.ts`.
+     */
+    "noEmit": true,
+    "paths": {
+      "@quipulo/core": ["../../packages/core/src"],
+      "@quipulo/core/*": ["../../packages/core/src/*"],
+      "@quipulo/i18n": ["../../packages/i18n/src"],
+      "@quipulo/i18n/*": ["../../packages/i18n/src/*"],
+      "@quipulo/siyuan-client": ["../../packages/siyuan-client/src"],
+      "@quipulo/siyuan-client/*": ["../../packages/siyuan-client/src/*"],
+      "@quipulo/ui": ["../../packages/ui/src"],
+      "@quipulo/ui/*": ["../../packages/ui/src/*"]
+    }
+  },
+  // Only check the app's own code (entry + src).
+  // `tests/` is not included here: it is a repo-level gate that runs in a Node environment (see `tests/app-theme-tokens.test.ts`),
+  // and this config is based on expo's base and **does not include node types** — including it would fail compilation.
+  "include": ["index.ts", "src"]
+}

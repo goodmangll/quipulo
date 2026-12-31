@@ -1,0 +1,33 @@
+# Smoke 3/10: check off one → goes to Done and disappears from Today
+#
+# Checks that completion actually writes to the DB (`host.toggleDone`), not just local state.
+#
+# Locators: task row ring testID is `task-toggle-<SiYuan block id>`; block ids are generated at runtime
+# and unavailable in the flow. So use **regex match + index** for the first row — no concrete id,
+# no title copy.
+appId: com.quipulo.app
+---
+- launchApp:
+      clearState: true
+
+- runFlow: ../subflows/connect.yaml
+
+# Ensure Today has at least one task — flow 02 leaves one,
+# but running this file alone can't assume it, so create one as fallback.
+- runFlow:
+      when:
+          notVisible:
+              id: "task-toggle-.*"
+      file: ../subflows/create-one.yaml
+
+- tapOn:
+      id: "task-toggle-.*"
+      index: 0
+
+# After checking off: "Completed N" entry appears at bottom (DoneRow in App.tsx)
+- extendedWaitUntil:
+      visible: "已完成.*"
+      timeout: 20000
+
+# Counter-check: no error toast (store toasts on write failure)
+- assertNotVisible: 操作失败

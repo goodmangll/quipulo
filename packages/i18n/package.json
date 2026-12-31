@@ -1,0 +1,7 @@
+{
+  "name": "@quipulo/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Internationalization foundation for Quipulo: English/Chinese catalogs, locale normalization, interpolation, and date/plural formatting."
+}

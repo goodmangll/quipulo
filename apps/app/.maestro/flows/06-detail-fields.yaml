@@ -1,0 +1,161 @@
+# Smoke 6/10: detail sheet **secondary interactions**
+#
+#   · Rename title → close and reopen sheet, rename must persist
+#   · Add note → full-screen editor → add → back to sheet with note visible
+#   · Subtasks: add one → remove it
+#   · ⋮ menu: both Open in SiYuan / Delete task exist (assert presence only, don't tap —
+#     tapping Delete would remove test data; flow 03 covers completion)
+#
+# ## ★ Sheet interaction model: lower fields need "drag up to full screen" first
+#
+# `styles.sheet` is **`height: SCREEN_H`** (full screen height); half-screen just shifts it down 38%.
+# The inner `ScrollView` has **no height constraint** (only `contentContainerStyle`),
+# so its viewport is the full-height sheet — in half-screen the **lower half of the viewport is off-screen**,
+# and content fits the viewport, so **scrolling it does nothing** (measured: coordinate swipes don't move,
+# `scrollUntilVisible` times out at 20s).
+#
+# Conclusion: lower fields (notes / subtasks / ⋮) **only exist on screen after dragging to full screen** —
+# also the user's natural action. So this flow swipes up before operating after reopening.
+#
+# ## Why each check closes then reopens
+#
+# Checking "the UI shows the new value after tap" proves nothing — optimistic updates also satisfy it.
+# The real criterion is **still there after refetch**: close the sheet and reopen after each edit,
+# forcing a real `host.attrsOf` / `host.childTasks` fetch.
+appId: com.quipulo.app
+---
+- launchApp:
+      clearState: true
+
+- runFlow: ../subflows/connect.yaml
+
+- runFlow:
+      when:
+          notVisible:
+              id: "task-open-.*"
+      file: ../subflows/create-one.yaml
+
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+
+- extendedWaitUntil:
+      visible:
+          id: detail-title
+      timeout: 30000
+
+# ── ① Rename persists (title and top bar visible in half-screen) ────────
+- tapOn:
+      id: detail-title
+- eraseText
+- inputText: 自测改名
+
+# ★ `hideKeyboard` before back: with keyboard open, **first Back only hides keyboard**,
+#   sheet stays open — hit on device (asserting "sheet gone" failed, looked like back was broken).
+- hideKeyboard
+- pressKey: back
+- extendedWaitUntil:
+      notVisible:
+          id: detail-sheet
+      timeout: 20000
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+# ★ Assert with "prefix regex" not exact equality: `tapOn detail-title` puts the cursor **mid-text**,
+#   and Maestro's `eraseText` deletes **leftward** from the cursor — old title tail stays on the right,
+#   so final title may keep a leftover suffix from the Chinese self-test rename title. That's a **cursor position** consequence, not a product bug
+#   (observed on CI: screenshot title was the partially edited Chinese test title).
+#   This check is "rename persists": the new text must be stored.
+- extendedWaitUntil:
+      visible: 自测改名.*
+      timeout: 30000
+
+# ── ② Notes: drag to full screen → full-screen editor → still visible on return ──
+# ★ Drag start at **36%**, not 39% (**measured**, not calculated):
+#   failed CI hierarchy snapshot had `detail-grab` bounds `[0,243][320,259]`
+#   on a ~320×693 emulator screen → grabber at **35.1%–37.4%**.
+#   `PanResponder` only sits on the grabber View; a dozen pixels off and it can't grab
+#   (measured: swipe at 39% "succeeded" but sheet didn't move; notes stayed off-screen).
+
+- swipe:
+      start: "50%,36%"
+      end: "50%,6%"
+      duration: 500
+- extendedWaitUntil:
+      visible:
+          id: detail-note
+      timeout: 20000
+- tapOn:
+      id: detail-note
+- extendedWaitUntil:
+      visible:
+          id: note-editor
+      timeout: 20000
+- tapOn:
+      id: note-input
+- inputText: 自测备注
+- tapOn:
+      id: note-done
+- extendedWaitUntil:
+      notVisible:
+          id: note-editor
+      timeout: 20000
+
+# Close and reopen: note must remain (real refetch)
+- pressKey: back
+- extendedWaitUntil:
+      notVisible:
+          id: detail-sheet
+      timeout: 20000
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+- extendedWaitUntil:
+      visible: 自测备注
+      timeout: 30000
+
+# ── ③ Subtasks: drag to full screen → add one → remove ─────────────────
+# Same as above: start 36% (grabber center)
+- swipe:
+      start: "50%,36%"
+      end: "50%,6%"
+      duration: 500
+- extendedWaitUntil:
+      visible:
+          id: sub-input
+      timeout: 20000
+- tapOn:
+      id: sub-input
+- inputText: 自测子任务
+- pressKey: Enter
+
+- extendedWaitUntil:
+      visible: 自测子任务
+      timeout: 30000
+
+# ★ Hide keyboard before delete: keyboard covers lower half, `sub-del-*` may sit beneath it
+- hideKeyboard
+- tapOn:
+      id: "sub-del-.*"
+      index: 0
+- extendedWaitUntil:
+      notVisible: 自测子任务
+      timeout: 30000
+
+# ── ④ Both ⋮ menu items exist (don't tap; avoid deleting test data) ────
+- tapOn:
+      id: detail-more
+- extendedWaitUntil:
+      visible:
+          id: detail-menu-open
+      timeout: 20000
+- assertVisible:
+      id: detail-menu-delete
+
+# Tap scrim to close menu (ActionSheet's scrim fills screen; 10% is always on it)
+- tapOn:
+      point: "50%,10%"
+- extendedWaitUntil:
+      notVisible:
+          id: detail-menu-open
+      timeout: 20000

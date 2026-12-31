@@ -1,0 +1,38 @@
+# Smoke 9/10: detail → body edit **entry must actually be reachable**
+#
+# Why a separate case: the sheet opens at 38% height and the expand gesture only sat on the top grabber,
+# plus the "edit body" entry came after body content — with a long body (especially images),
+# the entry fell off-screen and users could neither drag nor tap into it.
+#
+# So this flow must **first create a long-content scenario** (drag up in content area), then assert
+# the entry is reachable — not just tap through with short content.
+appId: com.quipulo.app
+---
+- launchApp
+- extendedWaitUntil:
+      visible: 今天
+      timeout: 90000
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+- extendedWaitUntil:
+      visible: 备注
+      timeout: 40000
+
+# ★ Drag up in the **content area**: under the original bug this did nothing and the entry stayed off-screen
+- swipe:
+      start: "50%, 65%"
+      end: "50%, 25%"
+      duration: 300
+
+# Both entry paths must work (with body → preview; empty → the Chinese "write body…" placeholder)
+- tapOn:
+      id: detail-note-preview
+      optional: true
+- tapOn:
+      id: detail-note
+      optional: true
+- extendedWaitUntil:
+      visible:
+          id: "body-text-.*"
+      timeout: 30000

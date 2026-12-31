@@ -1,0 +1,75 @@
+# Smoke 10/10: body block structure — headings / todos / quotes / code **actually render** in App
+#
+# Checks body block rendering: the body reads the whole document tree, not only paragraphs.
+#
+# ## Why assert on the "checkbox"
+#
+# Before the fix, typing `- [ ]` followed by a Chinese task title in the editor showed a **literal text line** in detail.
+# After the fix, the kernel stores an `l` container + `i` child (measured), and the renderer draws **checkbox + text**.
+# So "does a `body-todo-*` node exist" is the direct test of whether block rendering works —
+# stronger than text assertions: text shows either way, only the node distinguishes them.
+#
+# ## Why also tap once
+#
+# Rendering without write-back is half done. After tapping the checkbox, `accessibilityState.checked` must be true —
+# write-back passes "this row's own markdown through `toggleTodo`, then updateBlock";
+# measured on real kernel: `updateBlock` replaces text too, so the original line must be included (see probe doc §3.3).
+appId: com.quipulo.app
+---
+- launchApp:
+      clearState: true
+
+- runFlow: ../subflows/connect.yaml
+
+- runFlow:
+      when:
+          notVisible:
+              id: "task-open-.*"
+      file: ../subflows/create-one.yaml
+
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+
+- extendedWaitUntil:
+      visible:
+          id: detail-note
+      timeout: 30000
+
+- tapOn:
+      id: detail-note
+
+# Body flow editor (`bodyFlow.tsx`): text chunks are `body-text-${idx}`.
+- extendedWaitUntil:
+      visible:
+          id: body-text-0
+      timeout: 20000
+
+# Type a todo (10 chars, under inputText's long-string threshold)
+- tapOn:
+      id: body-text-0
+- inputText: "- [ ] 待办甲"
+
+- tapOn:
+      id: body-close
+
+- extendedWaitUntil:
+      visible:
+          id: detail-sheet
+      timeout: 20000
+
+# ★ Core assertion: preview shows a **checkbox node** (not a literal `- [ ]` line with a Chinese task title)
+- extendedWaitUntil:
+      visible:
+          id: "body-todo-.*"
+      timeout: 30000
+
+# ★ Write-back: one tap toggles to checked (`checked: true` is a node property; can't fake it)
+- tapOn:
+      id: "body-todo-.*"
+
+- extendedWaitUntil:
+      visible:
+          id: "body-todo-.*"
+          checked: true
+      timeout: 20000

@@ -1,0 +1,96 @@
+name: verify
+
+# Runs on every PR / push to main — no physical devices or emulators, so it stays cheap.
+# Two jobs:
+#   · gates: static checks + unit tests + plugin build + dependency/app guards
+#   · integration: real-kernel SQL/host/Agent-MCP tests in a disposable SiYuan sandbox
+# For Android device E2E see `device.yml` (label-triggered because a run takes 10+ minutes).
+# `pnpm build` / `scripts/link.mjs` are never pointed at a developer workspace in CI; the integration job builds and links the plugin only into its disposable sandbox.
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+concurrency:
+    # A new push on the same branch cancels the previous run (saves minutes and avoids two jobs competing for the same cache)
+    group: verify-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    gates:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+
+            # `apps/app` is not in the pnpm workspace (react 19 conflicts with react 18 on the web side,
+            # see pnpm-workspace.yaml) and has its own npm lockfile — install it separately,
+            # otherwise the last step of `pnpm typecheck` (`tsc -p apps/app`) and `check:app`'s layout check fail.
+            - name: Install dependencies (root + apps/app)
+              run: |
+                  pnpm install --frozen-lockfile
+                  cd apps/app && npm ci
+
+            - name: Typecheck
+              run: pnpm typecheck
+
+            - name: Lint (ESLint strict, type-aware)
+              run: pnpm lint
+
+            - name: Unit tests
+              run: pnpm test
+
+            - name: Build plugin (verify artifacts)
+              run: pnpm --filter @quipulo/plugin build
+
+            - name: Guards (dependency direction / package policies / kernel bundle / app checks)
+              run: |
+                  pnpm check:deps
+                  pnpm check:app
+    integration:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Start disposable SiYuan sandbox
+              run: |
+                  pnpm sandbox ci up
+                  pnpm sandbox ci env
+
+            - name: Build and link plugin into sandbox
+              run: |
+                  pnpm --filter @quipulo/plugin build
+                  node scripts/link.mjs
+
+            - name: Run real-kernel integration tests
+              env:
+                  QUIPULO_TEST_REQUIRE_KERNEL: "1"
+              run: pnpm test:int
+
+            - name: Stop SiYuan sandbox
+              if: always()
+              run: pnpm sandbox ci down

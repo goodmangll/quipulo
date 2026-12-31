@@ -1,0 +1,42 @@
+{
+  "name": "quipulo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turn SiYuan documents into tasks with dates, priorities, reminders, repeats, and built-in views.",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm typecheck && pnpm --filter @quipulo/plugin build && node scripts/link.mjs",
+    "app:apk": "rm -rf apps/app/android/app/build/generated/assets/react/release && cd apps/app/android && ./gradlew assembleRelease",
+    "app:selftest": "node scripts/app-selftest.mjs",
+    "app:selftest:fast": "node scripts/app-selftest.mjs --skip-build",
+    "dev": "pnpm --filter @quipulo/plugin dev",
+    "link": "node scripts/link.mjs",
+    "sandbox": "node scripts/sandbox/cli.mjs",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "test": "vitest run --exclude 'tests/integration/**'",
+    "test:watch": "vitest",
+    "test:int": "vitest run tests/integration --no-file-parallelism",
+    "typecheck": "tsc --noEmit && tsc -p packages/i18n/tsconfig.json && tsc -p packages/core/tsconfig.json && tsc -p packages/siyuan-client/tsconfig.json && tsc -p packages/ui/tsconfig.json && tsc -p apps/plugin/tsconfig.json && tsc -p apps/app/tsconfig.json",
+    "typecheck:core": "tsc -p packages/core/tsconfig.json",
+    "check:deps": "node scripts/check-deps.mjs",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm --filter @quipulo/plugin build && node scripts/link.mjs && pnpm check:deps && pnpm check:app",
+    "check:app": "node scripts/check-app.mjs",
+    "verify:int": "QUIPULO_TEST_REQUIRE_KERNEL=1 pnpm test:int"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^9.5.1",
+    "@eslint-react/eslint-plugin": "5.26.2",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "eslint": "^10.12.0",
+    "eslint-plugin-react-refresh": "^0.5.7",
+    "happy-dom": "^20.14.5",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

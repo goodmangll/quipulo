@@ -1,0 +1,22 @@
+{
+  // ★ The only reason this file exists: `packages/core/tests/**` is not claimed by any tsconfig.
+  //
+  // `packages/core/tsconfig.json` intentionally only has `include: ["src"]` — it needs to prove core is
+  // **zero DOM, zero Node** (see the comment in that file). Tests run on Node + happy-dom, which has
+  // completely different type needs; mixing them in would drag DOM types into core.
+  //
+  // ESLint's type-aware linting (typed linting) requires **every checked .ts file to belong to some project**;
+  // TypeScript's Project Service "walks up from the file's directory to the nearest tsconfig.json",
+  // and after finding `packages/core/tsconfig.json` it does not look for a fallback config higher up —
+  // so all core tests reported `was not found by the project service`.
+  // Putting a tsconfig.json here makes Project Service claim `tests/` first.
+  //
+  // This also closes a real gate gap: **before this, none of core's tests were checked by tsc**
+  // (the other packages' tests were covered by their own tsconfigs). Now it joins `pnpm typecheck`.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["."]
+}

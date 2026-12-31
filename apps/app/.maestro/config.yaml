@@ -1,0 +1,24 @@
+# Maestro global config (Quipulo App E2E self-test)
+#
+# Everything here applies to **all** flows. Paths are relative to this file's directory: `apps/app/.maestro/`.
+#
+# Why config.yaml exists: the `flow` directory, shared env, and uniform Android wait strategy
+# live here instead of repeating in every flow.
+
+# Top-level flow directory: only files here run as "entry flows";
+# `.yaml` files in subdirectories are subflows (run only via runFlow, not standalone).
+flows:
+    - "flows/*.yaml"
+
+# Shared env — concrete values overridden by `scripts/app-selftest.mjs` with `-e`.
+# Defaults here work on any machine:
+#   Emulator reaches host via `adb reverse tcp:6807 tcp:6807`, so 127.0.0.1 works
+#   token read from ~/.config/siyuan/api-token by the runner
+env:
+    SIYUAN_URL: "http://127.0.0.1:6807"
+    SIYUAN_TOKEN: REPLACE_ME
+
+platform:
+    android:
+        # Disable system animations: on emulator animations slow waitForAnimationToEnd and make it flakier
+        disableAnimations: true

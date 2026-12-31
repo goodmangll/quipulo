@@ -1,0 +1,19 @@
+node_modules/
+dist/
+package.zip
+*.log
+
+# Machine-local (not committed)
+.local/
+.agents/
+.pi/
+
+# React Native app (apps/app) — ships its own node_modules (npm install) and is **not in the pnpm workspace**
+# See pnpm-workspace.yaml: its react 19 conflicts with react 18 on the web side (apps/plugin, packages/ui)
+apps/app/node_modules/
+apps/app/android/
+apps/app/.expo/
+apps/app/package-lock.json.tmp
+
+# Compiled output (must not be committed — accidentally committed once on 2026-10-15)
+*.tsbuildinfo

@@ -1,0 +1,12 @@
+{
+  // Root config only covers files outside every package/app: cross-package integration tests,
+  // repo-level scripts, and root configs. Each packages/* and apps/* has its own tsconfig
+  // (see the chain in pnpm typecheck).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"]
+  },
+  "include": ["tests", "scripts", "*.ts", "vite.aliases.d.mts"]
+}

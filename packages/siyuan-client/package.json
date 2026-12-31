@@ -1,0 +1,11 @@
+{
+  "name": "@quipulo/siyuan-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SiYuan kernel HTTP client for Quipulo: attributes, SQL queries, documents, and assets, with injected transport.",
+  "dependencies": {
+    "@quipulo/core": "workspace:*",
+    "@quipulo/i18n": "workspace:*"
+  }
+}

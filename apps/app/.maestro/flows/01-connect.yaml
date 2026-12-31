@@ -1,0 +1,34 @@
+# Smoke 1/10: connect to SiYuan → enter list
+#
+# Checks the first link: can the App really connect to the user's SiYuan kernel?
+# If this fails, the following flows are meaningless (they assume connection).
+#
+# Locators always use `testID` (RN testID maps to resource-id on Android,
+# which Maestro sees as `rid`) — **no coordinates, no visible text**:
+#   · Coordinates drift with font size / status bar height / device model
+#   · Text breaks as soon as copy changes
+# See `connect-url` / `connect-token` / `connect-submit` in `apps/app/src/screens.tsx`.
+#
+# Fill actions reuse `subflows/connect-fill.yaml` (the **reason** address and token are split input
+# is in that file's header: Maestro's long `inputText` hits the 120s device server timeout).
+appId: com.quipulo.app
+---
+# clearState makes every run a "first launch" — otherwise a previous connected run goes straight to the list
+- launchApp:
+      clearState: true
+
+- extendedWaitUntil:
+      visible:
+          id: connect-url
+      timeout: 60000
+
+- runFlow: ../subflows/connect-fill.yaml
+
+# After connecting, land on the Today list
+- extendedWaitUntil:
+      visible: 今天
+      timeout: 60000
+
+# Counter-check: connect error must not appear (only rendered when ping fails)
+- assertNotVisible:
+      id: connect-error

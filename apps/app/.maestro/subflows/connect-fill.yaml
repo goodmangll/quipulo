@@ -1,0 +1,56 @@
+# subflow: fill address and token on connect page, then submit
+#
+# Only does "fill + submit". Callers wait for the connect page first (see `connect.yaml`).
+#
+# Why a separate file: connect page shouldn't fail the whole flow when **cold start is slow or already connected**,
+# so "which screen to wait for / whether to fill" stays in `connect.yaml`,
+# while this keeps the one deterministic thing: "fill + submit".
+#
+# ## ★ Why split address and token into two `inputText` calls each
+#
+# Maestro's `inputText` on Android submits **character by character**; a long string hits
+# the device server's **120 second** timeout:
+#
+#   maestro.android.DeviceServerDiedException: Device server died during 'inputText'
+#   ... DEADLINE_EXCEEDED: deadline exceeded after 119.998s
+#
+# The symptom is misleading: nothing is missing on screen (`tapOn` before it was COMPLETED),
+# so it's easy to read as "App can't reach kernel".
+#
+# Measured locally (Android 16 emulator + GBoard, same machine, only length varied):
+#
+#   `ab:cd`            (5)  ✅      `127.0.0.1`       (9)  ✅
+#   `127.0.0.1:`      (10)  ✅      `127.0.0.1:6905` (14)  ❌ hangs 120s
+#   `abcdefghijklmn`  (14)  ❌      `127.0.0.1` + `:6905` (two parts) ✅
+#
+# Conclusion: **threshold is between 11 and 14, content-independent**; a second `inputText` appends at cursor.
+# So slice into **fixed 9-char segments** (4 segments = 36 chars, enough for fprintf address and SiYuan token).
+# Empty segments fall back to a space: App trims via `normalizeBaseUrl`, and `token.trim()` (screens.tsx).
+# If a future address/token exceeds 36 chars, add segments (each must stay <= 9).
+appId: com.quipulo.app
+---
+- evalScript: ${output.u1 = SIYUAN_URL.slice(0, 9) || " "}
+- evalScript: ${output.u2 = SIYUAN_URL.slice(9, 18) || " "}
+- evalScript: ${output.u3 = SIYUAN_URL.slice(18, 27) || " "}
+- evalScript: ${output.u4 = SIYUAN_URL.slice(27, 36) || " "}
+- evalScript: ${output.t1 = SIYUAN_TOKEN.slice(0, 9) || " "}
+- evalScript: ${output.t2 = SIYUAN_TOKEN.slice(9, 18) || " "}
+- evalScript: ${output.t3 = SIYUAN_TOKEN.slice(18, 27) || " "}
+- evalScript: ${output.t4 = SIYUAN_TOKEN.slice(27, 36) || " "}
+
+- tapOn:
+      id: connect-url
+- inputText: ${output.u1}
+- inputText: ${output.u2}
+- inputText: ${output.u3}
+- inputText: ${output.u4}
+
+- tapOn:
+      id: connect-token
+- inputText: ${output.t1}
+- inputText: ${output.t2}
+- inputText: ${output.t3}
+- inputText: ${output.t4}
+
+- tapOn:
+      id: connect-submit

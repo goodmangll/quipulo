@@ -1,0 +1,114 @@
+# Smoke 8/10: calendar → ＋ → new task (checks "selected day as due date")
+#
+# ## Why this flow must exist
+#
+# `AddSheet`'s `initialDue` is the **only** wiring for "tap ＋ in calendar to create". Without it,
+# a task created in calendar has empty `due` → `toDay(due)` null → **belongs to no day**
+# → vanishes from calendar after creation (user sees "create failed").
+#
+# Assertions must target **"task appears in the selected day's list"**, not just "sheet closed" —
+# optimistic updates satisfy the latter, proving nothing.
+#
+# ## Why title has no date and a random suffix
+#
+# · **No date**: the point is "due date comes from calendar". Typing the Chinese today token in the title lets
+#   `parseQuickAdd` fill the date, masking a broken `initialDue`.
+# · **Random suffix**: `clearState` only clears the client, not server data. A fixed title hits
+#   leftover rows → assertions could go green even with the bug (false green is worse than red).
+appId: com.quipulo.app
+---
+- evalScript: ${output.title = "自测日历" + Math.floor(Math.random() * 100000)}
+
+- launchApp:
+      clearState: true
+
+- runFlow: ../subflows/connect.yaml
+
+# Bottom three icons (To-dos / Calendar / Settings) → Calendar
+- tapOn:
+      id: tab-calendar
+
+- extendedWaitUntil:
+      visible:
+          id: calendar-tab
+      timeout: 20000
+
+# Back to today: pin "selected day" to a known day so due-date expectation is unique
+- tapOn:
+      id: cal-today
+
+# Fetch uses `host.loadRange` (SQL); list area shows spinner until settled
+- extendedWaitUntil:
+      notVisible:
+          id: cal-loading
+      timeout: 30000
+
+- tapOn:
+      id: cal-add
+
+- extendedWaitUntil:
+      visible:
+          id: add-input
+      timeout: 15000
+
+- tapOn:
+      id: add-input
+# ★ Keep title within 9 chars (4 Chinese + 5 random digits): Maestro's long `inputText` hits
+#   the 120s device server timeout (threshold 11~14, measurements in `subflows/connect-fill.yaml`).
+#   No `*date` here — this flow checks "due date comes from calendar".
+- inputText: ${output.title}
+
+# ★ Submit with ENTER, not `add-send` (see subflows/create-one.yaml:
+#   IME stays open after `inputText`, Maestro only sees the IME window; and `hideKeyboard`/BACK
+#   get caught by Modal's `onRequestClose`, closing the whole sheet).
+- pressKey: ENTER
+
+# Close the sheet (while open, BACK is caught by its onRequestClose)
+- pressKey: BACK
+
+- extendedWaitUntil:
+      notVisible:
+          id: add-input
+      timeout: 20000
+
+# ★★ Restart App before asserting.
+#
+# Two reasons, both needed:
+#   1. **Stronger evidence**: the row may just be `store.add`'s optimistic overlay. After restart the App
+#      refetches from kernel — visible means **really persisted in SiYuan** (also proves `initialDue` wrote due).
+#   2. **Avoid top-window noise**: submitting via IME **keeps the keyboard open**,
+#      Maestro's active window is the IME window, main-window task rows are all "invisible"
+#      (hierarchy dump has no `com.quipulo.app` node).
+#      Restart clears both IME and Modal noise.
+- stopApp
+- launchApp
+
+- extendedWaitUntil:
+      visible:
+          id: "connect-url|topbar-title"
+      timeout: 60000
+
+- tapOn:
+      id: tab-calendar
+- extendedWaitUntil:
+      visible:
+          id: calendar-tab
+      timeout: 20000
+- tapOn:
+      id: cal-today
+- extendedWaitUntil:
+      notVisible:
+          id: cal-loading
+      timeout: 30000
+
+# ★ Core assertion: after restart, the new task must still appear in **the selected day's** list.
+#   Both failure modes make it wait forever (what this catches):
+#     1. `initialDue` not wired → empty due → shown on no day
+#     2. calendar didn't refetch (nor overlay store) → stuck on old snapshot
+- extendedWaitUntil:
+      visible: ${output.title}
+      timeout: 30000
+
+# That day cell's accessibility label carries count (format: `yyyyMMdd`, Chinese comma, count, then the Chinese task word) —
+# dots and count share source (`byDay`), so this also proves "the cell has dots"
+- assertVisible: ".*，[0-9]+ 个任务"

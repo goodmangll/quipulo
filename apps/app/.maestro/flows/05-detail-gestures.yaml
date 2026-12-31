@@ -1,0 +1,96 @@
+# Smoke 5/10: detail sheet **gestures**
+#
+# Covers:
+#   · Tap outside the grabber (scrim) → close
+#   · Swipe down → close
+#   · Drag up → full screen (sheet stays open)
+#
+# ## Coordinates are measured on the emulator
+#
+# `swipe` must start on the **grabber** (`PanResponder` is on that View, see `pan` in `taskSheet.tsx`);
+# Maestro swipe starts are coordinates only. Measured `detail-grab` bounds on a ~320×693 emulator screen
+# put the grabber at ~35–37% of screen height, so start at **36%** (center). A start below it reports
+# swipe success without moving the sheet.
+#
+# ## Order: "drag up to full screen" must come last
+#
+# Going full screen moves the grabber to the top (`translateY` 0), so 39% then lands in the sheet's
+# ScrollView content, where swipes do not trigger `PanResponder`. Check the two close paths first,
+# then drag-up last.
+#
+# ## How "drag up to full screen" is verified
+#
+# Full screen is **geometry** (`translateY` 0 vs 38%); the hierarchy has no assertable element difference, so this only asserts
+# "sheet still there after drag, not closed by mistake". Geometry is measured directly via `adb` element bounds
+# (see `docs/local-testing.md`; `detail-grab` top edge moving from ~38% to ~0 means it worked).
+appId: com.quipulo.app
+---
+- launchApp:
+      clearState: true
+
+- runFlow: ../subflows/connect.yaml
+
+- runFlow:
+      when:
+          notVisible:
+              id: "task-open-.*"
+      file: ../subflows/create-one.yaml
+
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+
+- extendedWaitUntil:
+      visible:
+          id: detail-grab
+      timeout: 30000
+
+# ① Tap outside grabber (scrim above sheet) → close
+- tapOn:
+      point: "50%,15%"
+
+- extendedWaitUntil:
+      notVisible:
+          id: detail-sheet
+      timeout: 20000
+
+# ② Swipe down from half screen → close
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+
+- extendedWaitUntil:
+      visible:
+          id: detail-grab
+      timeout: 30000
+
+- swipe:
+      start: "50%,36%"
+      end: "50%,85%"
+      duration: 500
+
+- extendedWaitUntil:
+      notVisible:
+          id: detail-sheet
+      timeout: 20000
+
+- assertVisible:
+      id: fab-add
+
+# ③ Drag up → full screen (sheet must remain)
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+
+- extendedWaitUntil:
+      visible:
+          id: detail-grab
+      timeout: 30000
+
+- swipe:
+      start: "50%,36%"
+      end: "50%,6%"
+      duration: 500
+
+- assertVisible:
+      id: detail-sheet

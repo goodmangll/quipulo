@@ -1,0 +1,55 @@
+# subflow: cold start → connect to SiYuan if needed → land on list
+#
+# Not an "entry flow" (not in `config.yaml`'s `flows:`), only called by other flows via `runFlow`.
+#
+# Why extracted: every E2E needs to start from a clean "connected" state. Copying 4 times = 4 places to rot.
+# Callers must **themselves** `launchApp: clearState: true` (not repeated here; avoids clearing twice).
+#
+# ## ★ Why wait for "one of two screens" instead of the connect page alone
+#
+# Two real situations make "wait 60s for connect-url" a false negative:
+#
+# 1. **Slow cold start**: `clearState: true` wipes App data plus the **dev bundle cache**,
+#    so every run refetches and executes the bundle from Metro; measured >60s on slow runners —
+#    symptom: `connect-url` not visible while screen is actually the **splash** (proven by CI screenshots).
+# 2. **Already connected**: connect page never appears, so 60s wait is wasted.
+#
+# So: wait for either `connect-url|topbar-title` (120s), and fill only if connect page shows.
+# This pattern comes from `07-secret-persist.yaml` — the only one in the batch not red from either case.
+appId: com.quipulo.app
+---
+# First wait can see the previous app window's hierarchy right after clearState;
+# a second check forces a fresh hierarchy once the launched app has rendered.
+- extendedWaitUntil:
+      visible:
+          id: "connect-url|topbar-title"
+      timeout: 120000
+- extendedWaitUntil:
+      visible:
+          id: "connect-url|topbar-title"
+      timeout: 30000
+- waitForAnimationToEnd:
+      timeout: 10000
+
+# Only fill when actually stopped on connect page (if connected, go straight on)
+- runFlow:
+      when:
+          visible:
+              id: connect-url
+      file: connect-fill.yaml
+
+- extendedWaitUntil:
+      visible: 今天
+      timeout: 60000
+
+# The To-dos tab opens on the list index; enter Today's task list so callers start on the list page.
+- extendedWaitUntil:
+      visible:
+          id: home-today
+      timeout: 30000
+- tapOn:
+      id: home-today
+- extendedWaitUntil:
+      visible:
+          id: topbar-back
+      timeout: 30000

@@ -1,0 +1,56 @@
+{
+  "name": "siyuan-plugin-quipulo",
+  "author": "Quipulo contributors",
+  "url": "https://github.com/goodmangll/quipulo",
+  "version": "0.1.0",
+  "minAppVersion": "3.7.0",
+  "backends": [
+    "windows",
+    "linux",
+    "darwin",
+    "docker"
+  ],
+  "frontends": [
+    "desktop",
+    "desktop-window",
+    "browser-desktop"
+  ],
+  "disabledInPublish": false,
+  "displayName": {
+    "default": "Quipulo",
+    "zh-CN": "结绳"
+  },
+  "description": {
+    "default": "Turn SiYuan documents into tasks: set due dates, priorities, reminders and repeats, and browse them in Board, Calendar, Matrix and Stats views.",
+    "zh-CN": "把思源文档变成任务：设置日期、优先级、提醒和重复，并在看板、日历、四象限和统计视图里查看。"
+  },
+  "readme": {
+    "default": "README.md",
+    "zh-CN": "README.zh_CN.md"
+  },
+  "icon": "icon.png",
+  "preview": "preview.png",
+  "keywords": [
+    "task",
+    "todo",
+    "task management",
+    "tasks",
+    "calendar",
+    "planner",
+    "reminder",
+    "repeat",
+    "agent",
+    "mcp",
+    "任务",
+    "待办",
+    "任务管理",
+    "日历",
+    "清单"
+  ],
+  "kernels": [
+    "docker",
+    "windows",
+    "linux",
+    "darwin"
+  ]
+}

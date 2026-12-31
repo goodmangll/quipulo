@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Intentionally no DOM lib and no ambient @types: using `document` / `window` /
+    //   `process` / `require` in this package fails compilation. This proves the
+    //   zero-DOM / zero-Node constraint by construction rather than convention.
+    "lib": ["ES2020"],
+    "types": []
+  },
+  "include": ["src"]
+}

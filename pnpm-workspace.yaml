@@ -1,0 +1,11 @@
+# pnpm workspace: shared packages live in packages/, hosts in apps/
+packages:
+    - "packages/*"
+    - "apps/*"
+    # ★ The mobile app (apps/app) is **deliberately excluded**: react-native 0.86 peers on react ^19.2.3,
+    #   while the web side (apps/plugin, packages/ui) is react 18 — mixing them in one workspace
+    #   makes pnpm hoist react 19 to the root, pairing react-dom 18 with react 19 → web tests crash
+    #   (ReactCurrentDispatcher undefined, observed in practice).
+    #   It ships its own node_modules (npm install), matching Paseo's approach;
+    #   `packages/*` source is still resolved via metro.config.js aliases, not node_modules.
+    - "!apps/app"

@@ -1,0 +1,10 @@
+{
+  "name": "@quipulo/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Core domain model for Quipulo: task attributes, dates, priorities, repeats, reminders, and body blocks. No React, DOM, or SiYuan dependencies.",
+  "dependencies": {
+    "@quipulo/i18n": "workspace:*"
+  }
+}

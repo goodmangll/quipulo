@@ -1,0 +1,91 @@
+# Smoke 2/10: capture (new task) → task appears in Today
+#
+# Checks the App's most frequent entry: FAB → bottom new-task sheet → input → save.
+# Sheet is `AddSheet` in `screens.tsx`, located by testID `add-input`; submit with ENTER.
+#
+# ## Regression note: keep the optimistic-add fix (root cause below)
+#
+# Symptom: after creating, the list **never showed the row**, waiting until timeout. The DB was correct.
+# Two layers of root cause, both needed:
+#   1. `AddSheet` called `store.refresh()` once after save, but SiYuan writes take ~2.5s to index in SQL —
+#      refresh hit that window and fetched a snapshot without it;
+#   2. App-side `host.subscribe` is a no-op with no polling, so after that refresh
+#      **nothing triggered another refresh** → the row stayed missing forever.
+#
+# Fix (matching the rule at top of `taskStore`: writes go through the optimistic layer):
+# `AddSheet.onCreated(id, input)` → `store.add(fromNewTask(id, input, today))`,
+# overlay is removed only once the SQL snapshot really reflects the row (`snapshotReflects`).
+appId: com.quipulo.app
+---
+# ★ Random title: clearState only clears the client, not server data. A fixed title hits leftover rows,
+#   making a broken refresh go green — false green is worse than red.
+- evalScript: ${output.title = "自测新建" + Math.floor(Math.random() * 100000)}
+
+- launchApp:
+      clearState: true
+
+- runFlow: ../subflows/connect.yaml
+
+# FAB is bottom-right on the list page (App.tsx); without a testID it relies on coordinates, so it needs one
+- tapOn:
+      id: fab-add
+
+- extendedWaitUntil:
+      visible:
+          id: add-input
+      timeout: 15000
+
+# ★ Must include the Chinese today token (`*` + the Chinese today keyword): without a date, a new task's due is empty,
+#   while the list is on the Today view (only due = today) — so without a date the task
+#   **creates fine but is invisible in the current list** (measured: 5 tasks existed in SiYuan, none displayed).
+#   Also exercises `parseQuickAdd`'s `*date`.
+#
+# ★ Why split into two inputText calls: Maestro's long input hits the 120s device server timeout
+#   (threshold 11~14 chars, measurements in `subflows/connect-fill.yaml`).
+#   Title 9 chars + the 6-char Chinese today token, both append at the focused cursor.
+- tapOn:
+      id: add-input
+- inputText: ${output.title}
+- inputText: " *今天"
+
+# The sheet renders parse results as chips; input here is plain title + the Chinese today token, so only the date chip should show.
+#
+# ★ Submit with ENTER, not `add-send`: after `inputText` the IME stays open and Maestro's
+#   active window is the IME window, so App buttons are always "not found"; while `hideKeyboard` / `pressKey: BACK`
+#   get caught by the Modal's `onRequestClose` and close the whole sheet (see subflows/create-one.yaml).
+- pressKey: ENTER
+
+# Close the sheet (while open, BACK is caught by its onRequestClose, also dismissing the keyboard)
+- pressKey: BACK
+
+- extendedWaitUntil:
+      notVisible:
+          id: add-input
+      timeout: 20000
+
+# ★ Sheet closed ≠ row is in the list.
+#   Before the fix: this waited until timeout (root cause at file top).
+#
+# ★★ Restart App before asserting (same lesson as 08):
+#   1. After submitting via IME, `inputText` **keeps the keyboard open**; Maestro only sees the top window,
+#      so the row in the main window reports "not visible"; and `hideKeyboard` / `pressKey: BACK` misuse the sheet.
+#   2. After restart the App refetches from the kernel — visible means **really persisted**, not just optimistic.
+- stopApp
+- launchApp
+
+- extendedWaitUntil:
+      visible:
+          id: "connect-url|topbar-title"
+      timeout: 60000
+
+# After restart it lands on the To-dos home (list index); wait for it, then tap Today to enter the task list.
+- extendedWaitUntil:
+      visible:
+          id: home-today
+      timeout: 30000
+- tapOn:
+      id: home-today
+
+- extendedWaitUntil:
+      visible: ${output.title}
+      timeout: 30000

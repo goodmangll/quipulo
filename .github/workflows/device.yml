@@ -1,0 +1,144 @@
+name: device
+
+# On-device end-to-end (real emulator + real SiYuan kernel). **Triggered by label** because a run takes 10+ minutes:
+#
+#   · Add the `verify/device` label to a PR → runs
+#   · Or manually trigger workflow_dispatch from the Actions page
+#
+# Not run on every PR: an emulator build + flows takes 10–20+ minutes, so the gate stays on-demand.
+
+on:
+    pull_request:
+        types: [labeled, synchronize, reopened]
+    workflow_dispatch:
+
+concurrency:
+    # Only one device run per branch: otherwise consecutive pushes start parallel runs that each
+    # take 10–20+ minutes and need an exclusive emulator.
+    group: device-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    e2e:
+        # Only run when the label is present (synchronize re-runs labeled PRs, which is right when code changes need device verification)
+        if: contains(github.event.pull_request.labels.*.name, 'verify/device') || github.event_name == 'workflow_dispatch'
+        runs-on: ubuntu-latest
+        # The first gradle build (expo prebuild + assembleDebug) takes 10+ minutes, plus install and
+        # flows with retries; 60 minutes leaves headroom.
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+
+            # gradle requires JDK 17: AGP's `JdkImageTransform` fails on newer JDKs, and
+            # `scripts/app-selftest.mjs` enforces the same JDK version.
+            - uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: "17"
+
+            - name: Install dependencies (root + apps/app)
+              run: |
+                  pnpm install --frozen-lockfile
+                  cd apps/app && npm ci
+
+            # ★ Both are hard runner constraints:
+            #
+            # ① Disk: the emulator needs ~7.4G userdata while the runner has ~7.2G left →
+            #    `FATAL | Not enough space to create userdata partition`.
+            #    Remove large preinstalled items unused by this job (NDK / dotnet / ghc / boost).
+            # ② KVM: without hardware acceleration android-emulator-runner uses `-accel off`,
+            #    and pure software emulation does not boot within 15 minutes →
+            #    `Timeout waiting for emulator to boot`.
+            #    Default udev rules make /dev/kvm unreadable to the runner user; add one rule.
+            - name: Free disk space (~7.4G needed for emulator userdata)
+              run: |
+                  sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc \
+                              /usr/local/share/boost /usr/share/swift
+                  df -h /home/runner | tail -1
+
+            - name: Install Maestro (device flow runner)
+              run: |
+                  curl -Ls "https://get.maestro.mobile.dev" | bash
+                  echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+                  "$HOME/.maestro/bin/maestro" --version
+
+            - name: Enable KVM (software emulation times out)
+              run: |
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+                    | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+                  # ★ Some runner machines lack /dev/kvm. Without it android-emulator-runner switches to
+                  #   `-accel off` and fails after 15 minutes with "Timeout waiting for emulator to boot",
+                  #   hiding the real cause. Check explicitly and fail with the only action: re-run.
+                  #
+                  #   ① `udevadm trigger` is async, so poll briefly before concluding KVM is missing;
+                  #   ② On failure print diagnostics (runner name, CPU virtualization flags, device node)
+                  #      so a different machine type can be distinguished from an unapplied udev rule.
+                  for i in $(seq 1 10); do
+                      [ -r /dev/kvm ] && break
+                      sleep 1
+                  done
+                  if [ ! -r /dev/kvm ]; then
+                      echo "::group::KVM diagnostics"
+                      echo "runner: ${RUNNER_NAME:-?} / ${RUNNER_OS:-?} ${RUNNER_ARCH:-?}"
+                      echo "CPU virtualization flags: $(grep -cE 'vmx|svm' /proc/cpuinfo || true) cores report vmx/svm"
+                      ls -l /dev/kvm 2>&1 || true
+                      lsmod 2>/dev/null | grep -i kvm || true
+                      echo "::endgroup::"
+                      echo "::error::This runner has no readable /dev/kvm: software emulation times out. Re-run this workflow to get a runner with KVM."
+                      exit 1
+                  fi
+                  echo "/dev/kvm is readable ✓"
+
+            # Start the same sandbox engine used locally, in ephemeral CI mode.
+            # No config file is written; `ci env` exports SIYUAN_* env vars into $GITHUB_ENV.
+            - name: Start SiYuan sandbox
+              run: |
+                  pnpm sandbox ci up
+                  pnpm sandbox ci env
+
+            # Let android-emulator-runner create the AVD: it installs the required system image first.
+            # A manual `avdmanager create avd` fails when that image is not already installed.
+            - name: End-to-end (build -> install -> run flows) + device security checks
+              uses: reactivecircus/android-emulator-runner@v2
+              with:
+                  api-level: 34
+                  target: google_apis
+                  arch: x86_64
+                  avd-name: quipulo
+                  force-avd-creation: true
+                  disable-animations: true
+                  emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -partition-size 4096
+                  script: |
+                      # Seed one "today" task first: the CI sandbox is a fresh workspace, and flows needing
+                      # existing data (01/04 and later 05/06) call create-one on empty workspaces.
+                      node scripts/seed-device-fixture.mjs
+                      pnpm app:selftest
+                      node scripts/app-secret-check.mjs
+
+            # Three most useful artifacts on failure: Maestro screenshots/logs, kernel logs, Metro logs
+            - name: Collect failure artifacts
+              if: failure()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: device-failure
+                  if-no-files-found: ignore
+                  retention-days: 7
+                  path: |
+                      ~/.maestro/tests/**
+                      apps/app/.expo/**
+                      /tmp/quipulo-*.log
+
+            - name: Stop SiYuan sandbox
+              if: always()
+              run: pnpm sandbox ci down

@@ -1,0 +1,67 @@
+# subflow: create one task (fixed Chinese self-test create title)
+#
+# Only does "FAB → input → submit → back to list", a fallback for flows needing a non-empty list.
+# Callers must already be 'connected and on list page'.
+#
+# ## ★ Why submit with ENTER instead of `add-send`
+#
+# Measured (hierarchy dump + screenshots): after `inputText` via IME, **the keyboard stays open**,
+# and Maestro's active window is the **IME window** — not a single node from the main window,
+# so `tapOn: id: add-send` says "Element not found", looking like the button doesn't exist.
+#
+# Neither way of dismissing the keyboard works:
+# - `hideKeyboard` degrades to BACK on Android, and `AddSheet` is `<Modal>`,
+#   so BACK is consumed by its `onRequestClose` → **whole sheet closes** (screenshot confirms: back on To-dos home);
+# - `pressKey: BACK` same.
+#
+# So use **ENTER**: `TextInput`'s `onSubmitEditing` is the "save and keep capturing" path
+# (`save(keepOpen)`), needing only a key event, no App element click.
+# After submit the sheet stays open (keepOpen), then BACK closes it — this time deterministic,
+# because while open BACK is definitely caught by `onRequestClose`.
+#
+# ★ Keep title in one segment: the Chinese create title + Chinese today token is 8 chars, under Maestro `inputText`'s
+#   long-string threshold (11, measurements in `connect-fill.yaml`).
+appId: com.quipulo.app
+---
+- tapOn:
+      id: fab-add
+
+- extendedWaitUntil:
+      visible:
+          id: add-input
+      timeout: 15000
+
+# ★ Don't omit the Chinese today token: without a date the task due is empty while the list is Today,
+#   so "created but invisible" — see detailed comment in 02-create.yaml.
+- tapOn:
+      id: add-input
+- inputText: 自测新建 *今天
+
+# ENTER → `onSubmitEditing` → `save(keepOpen)`: task created, sheet stays
+- pressKey: ENTER
+
+# Close sheet (while open, BACK is caught by Modal onRequestClose, also dismissing keyboard)
+- pressKey: BACK
+
+# ★ Restart App before asserting: proves it really persisted (not just optimistic layer),
+#   and clears top-window noise like IME / Modal.
+- stopApp
+- launchApp
+
+- extendedWaitUntil:
+      visible:
+          id: "connect-url|topbar-title"
+      timeout: 60000
+
+# After restart it lands on To-dos home (list index); wait for it, then tap Today to enter the task list.
+- extendedWaitUntil:
+      visible:
+          id: home-today
+      timeout: 30000
+- tapOn:
+      id: home-today
+
+- extendedWaitUntil:
+      visible:
+          id: "task-open-.*"
+      timeout: 30000

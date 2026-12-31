@@ -1,0 +1,49 @@
+# Smoke 4/10: tap task → open detail bottom sheet → back returns to list
+#
+# Checks detail entry: detail is a **bottom sheet** (`taskSheet.tsx`) over the list,
+# and dismissing it must return to the list (not take the user away).
+#
+# Locators: all testIDs.
+#   · Task row `task-open-<block id>` — block id is runtime, regex + index gets the first
+#   · Sheet itself `detail-sheet`, together with the list page's `fab-add` / `topbar-back` tells which page we're on
+#
+# Back key section also exercises `BackHandler` in `App.tsx`; without it, hardware back would
+# exit the App and drop an uncommitted rename.
+#
+# Precondition: Today should have at least one task; if none, this flow runs the `create-one` subflow.
+appId: com.quipulo.app
+---
+- launchApp:
+      clearState: true
+
+- runFlow: ../subflows/connect.yaml
+
+- runFlow:
+      when:
+          notVisible:
+              id: "task-open-.*"
+      file: ../subflows/create-one.yaml
+
+- tapOn:
+      id: "task-open-.*"
+      index: 0
+
+# Sheet opened: among its three attribute rows, Due date must exist
+- extendedWaitUntil:
+      visible:
+          id: detail-due
+      timeout: 30000
+
+# Sheet is an overlay — the list remains underneath (the intent of sheet detail: preserve context)
+- assertVisible:
+      id: topbar-title
+
+# Back key should close only the sheet and return to list (not exit the App)
+- pressKey: back
+
+- extendedWaitUntil:
+      notVisible:
+          id: detail-sheet
+      timeout: 20000
+- assertVisible:
+      id: fab-add
